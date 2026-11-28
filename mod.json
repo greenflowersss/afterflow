@@ -224,14 +224,14 @@
     },
     "perkey-title": {
       "type": "title",
-      "name": "hold mode for stage keys",
-      "description": "you can also turn this on and off from the stage tab of the panel (the hold button next to the key box)",
+      "name": "stage per key",
+      "description": "assign a stage to each key in the keys tab of the panel (F9). this switch is the same as the per-key button in that tab",
       "platforms": ["win", "mac"]
     },
     "perkey-enabled": {
       "type": "bool",
-      "name": "stage keys only while held",
-      "description": "off: a stage key jumps to its stage. on: a stage key only uses its stage while you hold it, so one key can use flow and another raw. bind the keys in the stage tab of the panel (F9)",
+      "name": "use a stage per key",
+      "description": "on: a key with a stage assigned in the keys tab uses that stage while you hold it. off: every key uses the normal stage",
       "default": false,
       "platforms": ["win", "mac"]
     },
