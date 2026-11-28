@@ -8835,6 +8835,7 @@ finally {
     int g_perKeyHeldCode = -1;
     int g_perKeyHeldStage = -1;
     int g_perKeyActiveStage = -1;
+    bool g_perKeyReleased = false;
 
     // same as applyStage() but for any stage index and without touching state.stageIndex
     void applyStageValues(int stageIndex) {
@@ -8856,12 +8857,15 @@ finally {
             return;
         }
         static auto perKeyInputListener = KeyboardInputEvent().listen([](KeyboardInputData& data) {
+            int const code = normalizeKeyCode(static_cast<int>(data.key));
             if (g_stageKeyCapture || !perKeyEnabled()) {
                 g_perKeyHeldCode = -1;
                 g_perKeyHeldStage = -1;
+                if (!g_stageKeyCapture && data.action == KeyboardInputData::Action::Press && keyStageFor(code) >= 0) {
+                    say("key {} has a stage but per-key is off (turn it on in the keys tab)", lowercaseText(Keybind(data.key, data.modifiers).toString()));
+                }
                 return false;
             }
-            int const code = normalizeKeyCode(static_cast<int>(data.key));
             if (data.action == KeyboardInputData::Action::Release) {
                 if (g_perKeyHeldCode == code) {
                     g_perKeyHeldCode = -1;
@@ -8880,9 +8884,23 @@ finally {
                 g_perKeyHeldStage = stageIndex;
                 say("key {} pressed -> stage {}", lowercaseText(Keybind(data.key, data.modifiers).toString()), stageTitleAt(stageIndex));
             }
+            else {
+                // temporary diagnostics: shows which keys and codes the mod sees
+                static int debugSeen = 0;
+                if (debugSeen < 30) {
+                    ++debugSeen;
+                    say("debug: key {} (code {}) has no stage", lowercaseText(Keybind(data.key, data.modifiers).toString()), code);
+                }
+            }
             return false; // never consume the key, the game still has to see it
         });
         (void)perKeyInputListener;
+    }
+
+    void restorePerKeyStage() {
+        g_perKeyActiveStage = -1;
+        g_perKeyReleased = false;
+        applyStage();
     }
 
     void beginPerKeyStage(bool isDown) {
@@ -8901,19 +8919,33 @@ finally {
         }
         g_perKeyPendingStage = -1;
         if (chosen < 0) {
+            if (g_perKeyActiveStage >= 0 && g_perKeyReleased) {
+                restorePerKeyStage();
+            }
             return;
         }
         g_perKeyActiveStage = chosen;
+        g_perKeyReleased = false;
         applyStageValues(chosen);
         say("key stage applied to this click -> {}", stageTitleAt(chosen));
     }
 
+    // the key stage stays on until the delayed release has been delivered,
+    // otherwise a raw global stage would stop delivering it
     void endPerKeyStage(bool isDown) {
         if (isDown || g_perKeyActiveStage < 0) {
             return;
         }
-        g_perKeyActiveStage = -1;
-        applyStage();
+        g_perKeyReleased = true;
+        if (state.queuedInputs.empty()) {
+            restorePerKeyStage();
+        }
+    }
+
+    void perKeyAfterDeliver() {
+        if (g_perKeyActiveStage >= 0 && g_perKeyReleased && state.queuedInputs.empty()) {
+            restorePerKeyStage();
+        }
     }
 
     void clearPerKeyStage() {
@@ -8921,8 +8953,7 @@ finally {
         g_perKeyHeldCode = -1;
         g_perKeyHeldStage = -1;
         if (g_perKeyActiveStage >= 0) {
-            g_perKeyActiveStage = -1;
-            applyStage();
+            restorePerKeyStage();
         }
     }
 
@@ -9603,6 +9634,7 @@ class $modify(BufPlayerObject, PlayerObject) {
             if (state.isEnabled) {
                 deliverPending(gameLayer, this);
             }
+            perKeyAfterDeliver();
         }
 
         bool isFirstPlayer = gameLayer && this == gameLayer->m_player1;
