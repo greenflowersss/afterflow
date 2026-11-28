@@ -3514,7 +3514,7 @@ finally {
     }
 
     // ---- stage per key (keys tab) -----------------------------------------
-    constexpr int KEY_CAP_COUNT = 44;
+    constexpr int KEY_CAP_COUNT = 81;
     struct KeyCap {
         int code;
         char const* label;
@@ -3523,32 +3523,31 @@ finally {
         float width;
     };
     constexpr float KEYS_X = CONTENT_X + 16.f;
-    constexpr float KEYS_PITCH = 50.f;
-    constexpr float KEYS_HEIGHT = 34.f;
-    constexpr float KEYS_ROW_Y[5] = { 308.f, 268.f, 228.f, 188.f, 148.f };
-    constexpr float KEYS_CONTROL_Y = 93.f;
+    constexpr float KEYS_PITCH = 38.f;
+    constexpr float KEYS_HEIGHT = 32.f;
+    constexpr float KEYS_ROW_Y[6] = { 316.f, 279.f, 242.f, 205.f, 168.f, 131.f };
+    constexpr float KEYS_CONTROL_Y = 82.f;
     // codes are the windows virtual-key codes, which is what geode's key enum uses
     constexpr KeyCap KEY_CAPS[KEY_CAP_COUNT] = {
-        { 49, "1", 0, 0.f, 1.f }, { 50, "2", 0, 1.f, 1.f }, { 51, "3", 0, 2.f, 1.f }, { 52, "4", 0, 3.f, 1.f },
-        { 53, "5", 0, 4.f, 1.f }, { 54, "6", 0, 5.f, 1.f }, { 55, "7", 0, 6.f, 1.f }, { 56, "8", 0, 7.f, 1.f },
-        { 57, "9", 0, 8.f, 1.f }, { 48, "0", 0, 9.f, 1.f },
-        { 81, "Q", 1, 0.5f, 1.f }, { 87, "W", 1, 1.5f, 1.f }, { 69, "E", 1, 2.5f, 1.f }, { 82, "R", 1, 3.5f, 1.f },
-        { 84, "T", 1, 4.5f, 1.f }, { 89, "Y", 1, 5.5f, 1.f }, { 85, "U", 1, 6.5f, 1.f }, { 73, "I", 1, 7.5f, 1.f },
-        { 79, "O", 1, 8.5f, 1.f }, { 80, "P", 1, 9.5f, 1.f },
-        { 65, "A", 2, 0.75f, 1.f }, { 83, "S", 2, 1.75f, 1.f }, { 68, "D", 2, 2.75f, 1.f }, { 70, "F", 2, 3.75f, 1.f },
-        { 71, "G", 2, 4.75f, 1.f }, { 72, "H", 2, 5.75f, 1.f }, { 74, "J", 2, 6.75f, 1.f }, { 75, "K", 2, 7.75f, 1.f },
-        { 76, "L", 2, 8.75f, 1.f },
-        { 90, "Z", 3, 1.25f, 1.f }, { 88, "X", 3, 2.25f, 1.f }, { 67, "C", 3, 3.25f, 1.f }, { 86, "V", 3, 4.25f, 1.f },
-        { 66, "B", 3, 5.25f, 1.f }, { 78, "N", 3, 6.25f, 1.f }, { 77, "M", 3, 7.25f, 1.f },
-        { 38, "up", 3, 10.f, 1.f },
-        { 16, "shift", 4, 0.f, 1.6f }, { 17, "ctrl", 4, 1.6f, 1.f }, { 18, "alt", 4, 2.6f, 1.f },
-        { 32, "space", 4, 3.6f, 4.4f },
-        { 37, "left", 4, 9.f, 1.f }, { 40, "down", 4, 10.f, 1.f }, { 39, "right", 4, 11.f, 1.f },
+        { 27, "esc", 0, 0.0f, 1.0f }, { 112, "f1", 0, 1.0f, 1.0f }, { 113, "f2", 0, 2.0f, 1.0f }, { 114, "f3", 0, 3.0f, 1.0f }, { 115, "f4", 0, 4.0f, 1.0f }, { 116, "f5", 0, 5.0f, 1.0f }, { 117, "f6", 0, 6.0f, 1.0f }, { 118, "f7", 0, 7.0f, 1.0f }, { 119, "f8", 0, 8.0f, 1.0f }, { 120, "f9", 0, 9.0f, 1.0f }, { 121, "f10", 0, 10.0f, 1.0f }, { 122, "f11", 0, 11.0f, 1.0f }, { 123, "f12", 0, 12.0f, 1.0f }, { 44, "prt", 0, 14.0f, 1.0f }, { 46, "del", 0, 15.0f, 1.0f },
+        { 192, "`", 1, 0.0f, 1.0f }, { 49, "1", 1, 1.0f, 1.0f }, { 50, "2", 1, 2.0f, 1.0f }, { 51, "3", 1, 3.0f, 1.0f }, { 52, "4", 1, 4.0f, 1.0f }, { 53, "5", 1, 5.0f, 1.0f }, { 54, "6", 1, 6.0f, 1.0f }, { 55, "7", 1, 7.0f, 1.0f }, { 56, "8", 1, 8.0f, 1.0f }, { 57, "9", 1, 9.0f, 1.0f }, { 48, "0", 1, 10.0f, 1.0f }, { 189, "-", 1, 11.0f, 1.0f }, { 187, "=", 1, 12.0f, 1.0f }, { 8, "bksp", 1, 13.0f, 2.0f }, { 45, "ins", 1, 15.0f, 1.0f },
+        { 9, "tab", 2, 0.0f, 1.5f }, { 81, "Q", 2, 1.5f, 1.0f }, { 87, "W", 2, 2.5f, 1.0f }, { 69, "E", 2, 3.5f, 1.0f }, { 82, "R", 2, 4.5f, 1.0f }, { 84, "T", 2, 5.5f, 1.0f }, { 89, "Y", 2, 6.5f, 1.0f }, { 85, "U", 2, 7.5f, 1.0f }, { 73, "I", 2, 8.5f, 1.0f }, { 79, "O", 2, 9.5f, 1.0f }, { 80, "P", 2, 10.5f, 1.0f }, { 219, "[", 2, 11.5f, 1.0f }, { 221, "]", 2, 12.5f, 1.0f }, { 220, "\\", 2, 13.5f, 1.5f }, { 33, "pgup", 2, 15.0f, 1.0f },
+        { 20, "caps", 3, 0.0f, 1.75f }, { 65, "A", 3, 1.75f, 1.0f }, { 83, "S", 3, 2.75f, 1.0f }, { 68, "D", 3, 3.75f, 1.0f }, { 70, "F", 3, 4.75f, 1.0f }, { 71, "G", 3, 5.75f, 1.0f }, { 72, "H", 3, 6.75f, 1.0f }, { 74, "J", 3, 7.75f, 1.0f }, { 75, "K", 3, 8.75f, 1.0f }, { 76, "L", 3, 9.75f, 1.0f }, { 186, ";", 3, 10.75f, 1.0f }, { 222, "'", 3, 11.75f, 1.0f }, { 13, "enter", 3, 12.75f, 2.25f }, { 34, "pgdn", 3, 15.0f, 1.0f },
+        { 16, "shift", 4, 0.0f, 2.25f }, { 90, "Z", 4, 2.25f, 1.0f }, { 88, "X", 4, 3.25f, 1.0f }, { 67, "C", 4, 4.25f, 1.0f }, { 86, "V", 4, 5.25f, 1.0f }, { 66, "B", 4, 6.25f, 1.0f }, { 78, "N", 4, 7.25f, 1.0f }, { 77, "M", 4, 8.25f, 1.0f }, { 188, ",", 4, 9.25f, 1.0f }, { 190, ".", 4, 10.25f, 1.0f }, { 191, "/", 4, 11.25f, 1.0f }, { 16, "shift", 4, 12.25f, 1.75f }, { 38, "up", 4, 14.0f, 1.0f },
+        { 17, "ctrl", 5, 0.0f, 1.25f }, { 91, "win", 5, 1.25f, 1.25f }, { 18, "alt", 5, 2.5f, 1.25f }, { 32, "space", 5, 3.75f, 6.25f }, { 18, "alt", 5, 10.0f, 1.25f }, { 17, "ctrl", 5, 11.25f, 1.25f }, { 37, "left", 5, 13.0f, 1.0f }, { 40, "down", 5, 14.0f, 1.0f }, { 39, "right", 5, 15.0f, 1.0f },
     };
+
+    // left/right versions of shift, ctrl and alt count as the plain key
+    int normalizeKeyCode(int code) {
+        if (code == 160 || code == 161) { return 16; }
+        if (code == 162 || code == 163) { return 17; }
+        if (code == 164 || code == 165) { return 18; }
+        return code;
+    }
 
     CCRect keyCapRect(int index) {
         auto const& cap = KEY_CAPS[index];
-        return CCRect(KEYS_X + cap.col * KEYS_PITCH, KEYS_ROW_Y[cap.row], cap.width * KEYS_PITCH - 6.f, KEYS_HEIGHT);
+        return CCRect(KEYS_X + cap.col * KEYS_PITCH, KEYS_ROW_Y[cap.row], cap.width * KEYS_PITCH - 4.f, KEYS_HEIGHT);
     }
     CCRect keysPrevRect() { return CCRect(CONTENT_X + 214.f, KEYS_CONTROL_Y, 34.f, 30.f); }
     CCRect keysStageRect() { return CCRect(CONTENT_X + 254.f, KEYS_CONTROL_Y, 150.f, 30.f); }
@@ -3623,15 +3622,11 @@ finally {
             g_keyStages[code] = stage;
         }
         std::string text;
-        for (auto const& cap : KEY_CAPS) {
-            auto found = g_keyStages.find(cap.code);
-            if (found == g_keyStages.end()) {
-                continue;
-            }
+        for (auto const& entry : g_keyStages) {
             if (!text.empty()) {
                 text += ';';
             }
-            text += fmt::format("{}={}", cap.code, stageNameForIndex(found->second));
+            text += fmt::format("{}={}", entry.first, stageNameForIndex(entry.second));
         }
         Mod::get()->setSavedValue<std::string>("perkey-map", text);
         (void)Mod::get()->saveData();
@@ -6918,7 +6913,12 @@ finally {
             bool const next = !perKeyEnabled();
             Mod::get()->setSettingValue<bool>("perkey-enabled", next);
             clearPerKeyStage();
-            if (next) { say("stage per key on"); } else { say("stage per key off"); }
+            if (next) {
+                say("stage per key on");
+            }
+            else {
+                say("stage per key off");
+            }
             refresh();
             return;
         }
@@ -8861,7 +8861,7 @@ finally {
                 g_perKeyHeldStage = -1;
                 return false;
             }
-            int const code = static_cast<int>(data.key);
+            int const code = normalizeKeyCode(static_cast<int>(data.key));
             if (data.action == KeyboardInputData::Action::Release) {
                 if (g_perKeyHeldCode == code) {
                     g_perKeyHeldCode = -1;
