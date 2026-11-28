@@ -529,6 +529,8 @@ namespace {
 
     void cycleStage(int direction);
     void setStageIndex(int stageIndex);
+    bool perKeyEnabled();
+    void clearPerKeyStage();
     void toggleTerminal();
     void toggleAfterflowPanel();
     std::string stageText();
@@ -2896,6 +2898,10 @@ finally {
         return CCRect(CONTENT_RIGHT - 22.f - 150.f, STAGE_HINT_Y - 14.f, 150.f, 28.f);
     }
 
+    CCRect stageHoldRect() {
+        return CCRect(CONTENT_RIGHT - 22.f - 150.f - 8.f - 92.f, STAGE_HINT_Y - 14.f, 92.f, 28.f);
+    }
+
     float tickRowY(int row) {
         return row == 0 ? STAGE_TIMING_ALL_Y : STAGE_TIMING_WAVE_Y;
     }
@@ -3561,6 +3567,7 @@ finally {
             StageAdd,
             CustomRemove,
             StageKey,
+            StageHold,
             TickAdjust,
             TickField,
             TickSlider,
@@ -3661,6 +3668,7 @@ finally {
         CCLabelBMFont* m_toolsDescLabels[3] = {};
         CCLabelBMFont* m_stageTimingLabels[4] = {};
         CCLabelBMFont* m_stageKeyLabel = nullptr;
+        CCLabelBMFont* m_stageHoldLabel = nullptr;
         CCLabelBMFont* m_tickBtnLabels[8] = {};
         CCLabelBMFont* m_tickValueLabels[2] = {};
         CCNode* m_tutorialLayer = nullptr;
@@ -3861,6 +3869,7 @@ finally {
         m_activityCountLabel = nullptr;
         m_stageHintKeyLabel = nullptr;
         m_stageKeyLabel = nullptr;
+        m_stageHoldLabel = nullptr;
         m_stageHintLabel = nullptr;
         m_panelHintKeyLabel = nullptr;
         m_panelHintLabel = nullptr;
@@ -4108,6 +4117,13 @@ finally {
                 keyLabel->setPosition(CCPoint(keyRect.getMidX(), keyRect.getMidY()));
                 m_deck->addChild(keyLabel, 3);
                 m_stageKeyLabel = keyLabel;
+            }
+            if (auto* holdLabel = makeLabel("hold  off", false, 0.58f, accentColor())) {
+                auto holdRect = stageHoldRect();
+                fitLabelToWidth(holdLabel, holdRect.size.width - 16.f);
+                holdLabel->setPosition(CCPoint(holdRect.getMidX(), holdRect.getMidY()));
+                m_deck->addChild(holdLabel, 3);
+                m_stageHoldLabel = holdLabel;
             }
         }
 
@@ -5111,6 +5127,25 @@ finally {
                     1.f
                 );
             }
+            if (showStageTab && !isMobileHost()) {
+                bool const holdOn = perKeyEnabled();
+                drawCurvedRect(
+                    m_stageTrack,
+                    stageHoldRect(),
+                    6.f,
+                    color4(accentColor(), holdOn ? 52 : 16),
+                    color4(accentColor(), holdOn ? 190 : 90),
+                    1.f
+                );
+            }
+            if (m_stageHoldLabel) {
+                bool const holdOn = perKeyEnabled();
+                m_stageHoldLabel->setVisible(showStageTab && !isMobileHost());
+                m_stageHoldLabel->setScale(0.58f * getUIFontScale());
+                m_stageHoldLabel->setString(holdOn ? "hold  on" : "hold  off");
+                m_stageHoldLabel->setColor(holdOn ? accentColor() : faintTextColor());
+                fitLabelToWidth(m_stageHoldLabel, stageHoldRect().size.width - 16.f);
+            }
             if (m_stageKeyLabel) {
                 m_stageKeyLabel->setVisible(showStageTab && !isMobileHost());
                 m_stageKeyLabel->setScale(0.58f * getUIFontScale());
@@ -5142,7 +5177,7 @@ finally {
                     m_stageTimingLabels[2]->setString("custom stage limit reached");
                 }
                 m_stageTimingLabels[2]->setScale(0.60f * getUIFontScale());
-                float const hintRight = isMobileHost() ? CONTENT_RIGHT - 22.f : stageKeyRect().getMinX() - 12.f;
+                float const hintRight = isMobileHost() ? CONTENT_RIGHT - 22.f : stageHoldRect().getMinX() - 12.f;
                 fitLabelToWidth(m_stageTimingLabels[2], hintRight - (LOG_X + 22.f));
             }
         }
@@ -6420,6 +6455,9 @@ finally {
             return HitTarget::Credits;
         }
         if (m_activeTab == 1) {
+            if (!isMobileHost() && stageHoldRect().containsPoint(point)) {
+                return HitTarget::StageHold;
+            }
             if (!isMobileHost() && stageKeyRect().containsPoint(point)) {
                 return HitTarget::StageKey;
             }
@@ -6613,6 +6651,19 @@ finally {
             case HitTarget::StageKey:
                 beginStageKeyCapture();
                 break;
+            case HitTarget::StageHold: {
+                bool const holdNext = !perKeyEnabled();
+                Mod::get()->setSettingValue<bool>("perkey-enabled", holdNext);
+                clearPerKeyStage();
+                if (holdNext) {
+                    say("hold mode on: a stage key only uses its stage while you hold it");
+                }
+                else {
+                    say("hold mode off: a stage key jumps to its stage");
+                }
+                refresh();
+                break;
+            }
             case HitTarget::Logo:
                 startTutorial();
                 break;
@@ -8487,33 +8538,18 @@ finally {
         say("{} -> {}", stageKeyText(stageIndex), stageBanner());
     }
 
-    // ---- per-key stages -------------------------------------------------
-    // a key can be given its own stage. while that key is the one driving the
-    // click, the mod uses that stage instead of the global one. the global
-    // stage (f6 / panel) is untouched and comes back as soon as the key is let go.
-    constexpr int PER_KEY_SLOTS = 4;
-    constexpr int PER_KEY_FRESH_MS = 150;
+    // ---- per-key stages (hold mode) ---------------------------------------
+    // with "hold" turned on in the stage tab of the panel, every key that is
+    // bound to a stage only uses that stage while it is held. the global stage
+    // (f6 / panel) is untouched and comes back as soon as the key is let go.
+    constexpr int PER_KEY_FRESH_MS = 250;
     int g_perKeyPendingStage = -1;
     std::chrono::steady_clock::time_point g_perKeyPendingTime{};
+    int g_perKeyHeldStage = -1;
     int g_perKeyActiveStage = -1;
 
     bool perKeyEnabled() {
         return Mod::get()->getSettingValue<bool>("perkey-enabled");
-    }
-
-    int stageIndexFromName(std::string const& name) {
-        for (int index = 0; index < STAGE_TABLE_SIZE; ++index) {
-            if (name == stageName(index)) {
-                return index;
-            }
-        }
-        if (name.size() == 2 && name[0] == 'c' && name[1] >= '1' && name[1] <= '0' + CUSTOM_STAGE_LIMIT) {
-            int index = STAGE_TABLE_SIZE + (name[1] - '1');
-            if (index < stageTotalCount()) {
-                return index;
-            }
-        }
-        return -1;
     }
 
     // same as applyStage() but for any stage index and without touching state.stageIndex
@@ -8536,23 +8572,35 @@ finally {
             return;
         }
         static auto perKeyInputListener = KeyboardInputEvent().listen([](KeyboardInputData& data) {
+            if (g_stageKeyCapture || !perKeyEnabled()) {
+                g_perKeyHeldStage = -1;
+                return false;
+            }
+            Keybind keyEvent(data.key, data.modifiers);
+            if (data.action == KeyboardInputData::Action::Release) {
+                if (g_perKeyHeldStage >= 0) {
+                    auto heldSetting = stageKeySetting(g_perKeyHeldStage);
+                    if (!heldSetting.empty() && keybindOnSetting(heldSetting, keyEvent)) {
+                        g_perKeyHeldStage = -1;
+                    }
+                }
+                return false;
+            }
             if (data.action != KeyboardInputData::Action::Press) {
                 return false;
             }
-            g_perKeyPendingStage = -1;
-            if (g_stageKeyCapture || !perKeyEnabled()) {
-                return false;
-            }
-            Keybind pressed(data.key, data.modifiers);
-            for (int slot = 1; slot <= PER_KEY_SLOTS; ++slot) {
-                if (!keybindOnSetting(fmt::format("perkey-{}-key", slot), pressed)) {
+            for (int stageIndex = 0; stageIndex < STAGE_TABLE_SIZE + CUSTOM_STAGE_LIMIT; ++stageIndex) {
+                auto settingName = stageKeySetting(stageIndex);
+                if (settingName.empty() || !keybindOnSetting(settingName, keyEvent)) {
                     continue;
                 }
-                int stageIndex = stageIndexFromName(Mod::get()->getSettingValue<std::string>(fmt::format("perkey-{}-stage", slot)));
-                if (stageIndex >= 0) {
-                    g_perKeyPendingStage = stageIndex;
-                    g_perKeyPendingTime = std::chrono::steady_clock::now();
+                if (stageIndex >= stageTotalCount()) {
+                    break;
                 }
+                g_perKeyPendingStage = stageIndex;
+                g_perKeyPendingTime = std::chrono::steady_clock::now();
+                g_perKeyHeldStage = stageIndex;
+                say("hold key: {} pressed -> stage {}", lowercaseText(keybindList(settingName)), stageTitleAt(stageIndex));
                 break;
             }
             return false; // never consume the key, the game still has to see it
@@ -8564,18 +8612,23 @@ finally {
         if (!isDown || inEditor() || !perKeyEnabled()) {
             return;
         }
-        int pending = g_perKeyPendingStage;
+        int chosen = -1;
+        if (g_perKeyHeldStage >= 0) {
+            chosen = g_perKeyHeldStage;
+        }
+        else if (g_perKeyPendingStage >= 0) {
+            auto ageMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - g_perKeyPendingTime).count();
+            if (ageMs <= PER_KEY_FRESH_MS) {
+                chosen = g_perKeyPendingStage;
+            }
+        }
         g_perKeyPendingStage = -1;
-        if (pending < 0) {
+        if (chosen < 0) {
             return;
         }
-        auto ageMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - g_perKeyPendingTime).count();
-        if (ageMs > PER_KEY_FRESH_MS) {
-            return;
-        }
-        g_perKeyActiveStage = pending;
-        applyStageValues(pending);
-        say("key rule -> stage {}", stageTitleAt(pending));
+        g_perKeyActiveStage = chosen;
+        applyStageValues(chosen);
+        say("hold key applied to this click -> stage {}", stageTitleAt(chosen));
     }
 
     void endPerKeyStage(bool isDown) {
@@ -8588,6 +8641,7 @@ finally {
 
     void clearPerKeyStage() {
         g_perKeyPendingStage = -1;
+        g_perKeyHeldStage = -1;
         if (g_perKeyActiveStage >= 0) {
             g_perKeyActiveStage = -1;
             applyStage();
@@ -8602,7 +8656,7 @@ finally {
             if (data.action != KeyboardInputData::Action::Press) {
                 return false;
             }
-            if (g_stageKeyCapture) {
+            if (g_stageKeyCapture || perKeyEnabled()) {
                 return false;
             }
             Keybind pressed(data.key, data.modifiers);
