@@ -529,7 +529,6 @@ namespace {
 
     void cycleStage(int direction);
     void setStageIndex(int stageIndex);
-    bool perKeyEnabled();
     void clearPerKeyStage();
     void toggleTerminal();
     void toggleAfterflowPanel();
@@ -2475,7 +2474,7 @@ finally {
     constexpr float HEADER_Y = 428.f;
     constexpr float STATUS_HEIGHT = 28.f;
 
-    constexpr int TAB_COUNT = 4;
+    constexpr int TAB_COUNT = 5;
     constexpr float TAB_LABEL_Y = 388.f;
     constexpr float TAB_UNDERLINE_Y = 366.f;
     constexpr float TAB_HIT_HEIGHT = 36.f;
@@ -2898,10 +2897,6 @@ finally {
         return CCRect(CONTENT_RIGHT - 22.f - 150.f, STAGE_HINT_Y - 14.f, 150.f, 28.f);
     }
 
-    CCRect stageHoldRect() {
-        return CCRect(CONTENT_RIGHT - 22.f - 150.f - 8.f - 92.f, STAGE_HINT_Y - 14.f, 92.f, 28.f);
-    }
-
     float tickRowY(int row) {
         return row == 0 ? STAGE_TIMING_ALL_Y : STAGE_TIMING_WAVE_Y;
     }
@@ -2959,7 +2954,7 @@ finally {
     }
 
     char const* tabName(int index) {
-        static char const* names[TAB_COUNT] = { "log", "stage", "settings", "modes" };
+        static char const* names[TAB_COUNT] = { "log", "stage", "settings", "modes", "keys" };
         if (index < 0 || index >= TAB_COUNT) {
             return "";
         }
@@ -3518,6 +3513,146 @@ finally {
         return best;
     }
 
+    // ---- stage per key (keys tab) -----------------------------------------
+    constexpr int KEY_CAP_COUNT = 44;
+    struct KeyCap {
+        int code;
+        char const* label;
+        int row;
+        float col;
+        float width;
+    };
+    constexpr float KEYS_X = CONTENT_X + 16.f;
+    constexpr float KEYS_PITCH = 50.f;
+    constexpr float KEYS_HEIGHT = 34.f;
+    constexpr float KEYS_ROW_Y[5] = { 308.f, 268.f, 228.f, 188.f, 148.f };
+    constexpr float KEYS_CONTROL_Y = 93.f;
+    // codes are the windows virtual-key codes, which is what geode's key enum uses
+    constexpr KeyCap KEY_CAPS[KEY_CAP_COUNT] = {
+        { 49, "1", 0, 0.f, 1.f }, { 50, "2", 0, 1.f, 1.f }, { 51, "3", 0, 2.f, 1.f }, { 52, "4", 0, 3.f, 1.f },
+        { 53, "5", 0, 4.f, 1.f }, { 54, "6", 0, 5.f, 1.f }, { 55, "7", 0, 6.f, 1.f }, { 56, "8", 0, 7.f, 1.f },
+        { 57, "9", 0, 8.f, 1.f }, { 48, "0", 0, 9.f, 1.f },
+        { 81, "Q", 1, 0.5f, 1.f }, { 87, "W", 1, 1.5f, 1.f }, { 69, "E", 1, 2.5f, 1.f }, { 82, "R", 1, 3.5f, 1.f },
+        { 84, "T", 1, 4.5f, 1.f }, { 89, "Y", 1, 5.5f, 1.f }, { 85, "U", 1, 6.5f, 1.f }, { 73, "I", 1, 7.5f, 1.f },
+        { 79, "O", 1, 8.5f, 1.f }, { 80, "P", 1, 9.5f, 1.f },
+        { 65, "A", 2, 0.75f, 1.f }, { 83, "S", 2, 1.75f, 1.f }, { 68, "D", 2, 2.75f, 1.f }, { 70, "F", 2, 3.75f, 1.f },
+        { 71, "G", 2, 4.75f, 1.f }, { 72, "H", 2, 5.75f, 1.f }, { 74, "J", 2, 6.75f, 1.f }, { 75, "K", 2, 7.75f, 1.f },
+        { 76, "L", 2, 8.75f, 1.f },
+        { 90, "Z", 3, 1.25f, 1.f }, { 88, "X", 3, 2.25f, 1.f }, { 67, "C", 3, 3.25f, 1.f }, { 86, "V", 3, 4.25f, 1.f },
+        { 66, "B", 3, 5.25f, 1.f }, { 78, "N", 3, 6.25f, 1.f }, { 77, "M", 3, 7.25f, 1.f },
+        { 38, "up", 3, 10.f, 1.f },
+        { 16, "shift", 4, 0.f, 1.6f }, { 17, "ctrl", 4, 1.6f, 1.f }, { 18, "alt", 4, 2.6f, 1.f },
+        { 32, "space", 4, 3.6f, 4.4f },
+        { 37, "left", 4, 9.f, 1.f }, { 40, "down", 4, 10.f, 1.f }, { 39, "right", 4, 11.f, 1.f },
+    };
+
+    CCRect keyCapRect(int index) {
+        auto const& cap = KEY_CAPS[index];
+        return CCRect(KEYS_X + cap.col * KEYS_PITCH, KEYS_ROW_Y[cap.row], cap.width * KEYS_PITCH - 6.f, KEYS_HEIGHT);
+    }
+    CCRect keysPrevRect() { return CCRect(CONTENT_X + 214.f, KEYS_CONTROL_Y, 34.f, 30.f); }
+    CCRect keysStageRect() { return CCRect(CONTENT_X + 254.f, KEYS_CONTROL_Y, 150.f, 30.f); }
+    CCRect keysNextRect() { return CCRect(CONTENT_X + 410.f, KEYS_CONTROL_Y, 34.f, 30.f); }
+    CCRect keysToggleRect() { return CCRect(CONTENT_RIGHT - 22.f - 120.f, KEYS_CONTROL_Y, 120.f, 30.f); }
+
+    std::unordered_map<int, int> g_keyStages;
+    bool g_keyStagesLoaded = false;
+
+    bool perKeyEnabled() {
+        return Mod::get()->getSettingValue<bool>("perkey-enabled");
+    }
+
+    std::string stageNameForIndex(int index) {
+        if (index >= 0 && index < STAGE_TABLE_SIZE) {
+            return stageName(index);
+        }
+        return fmt::format("c{}", index - STAGE_TABLE_SIZE + 1);
+    }
+
+    int stageIndexFromName(std::string const& name) {
+        for (int index = 0; index < STAGE_TABLE_SIZE; ++index) {
+            if (name == stageName(index)) {
+                return index;
+            }
+        }
+        if (name.size() == 2 && name[0] == 'c' && name[1] >= '1' && name[1] <= '0' + CUSTOM_STAGE_LIMIT) {
+            return STAGE_TABLE_SIZE + (name[1] - '1');
+        }
+        return -1;
+    }
+
+    void loadKeyStages() {
+        if (g_keyStagesLoaded) {
+            return;
+        }
+        g_keyStagesLoaded = true;
+        g_keyStages.clear();
+        std::string text = Mod::get()->getSavedValue<std::string>("perkey-map", "");
+        size_t pos = 0;
+        while (pos < text.size()) {
+            size_t end = text.find(';', pos);
+            if (end == std::string::npos) {
+                end = text.size();
+            }
+            std::string item = text.substr(pos, end - pos);
+            pos = end + 1;
+            size_t eq = item.find('=');
+            if (eq == std::string::npos) {
+                continue;
+            }
+            int code = std::atoi(item.substr(0, eq).c_str());
+            int stage = stageIndexFromName(item.substr(eq + 1));
+            if (code > 0 && stage >= 0) {
+                g_keyStages[code] = stage;
+            }
+        }
+    }
+
+    int keyStageFor(int code) {
+        loadKeyStages();
+        auto found = g_keyStages.find(code);
+        return found == g_keyStages.end() ? -1 : found->second;
+    }
+
+    void setKeyStage(int code, int stage) {
+        loadKeyStages();
+        if (stage < 0) {
+            g_keyStages.erase(code);
+        }
+        else {
+            g_keyStages[code] = stage;
+        }
+        std::string text;
+        for (auto const& cap : KEY_CAPS) {
+            auto found = g_keyStages.find(cap.code);
+            if (found == g_keyStages.end()) {
+                continue;
+            }
+            if (!text.empty()) {
+                text += ';';
+            }
+            text += fmt::format("{}={}", cap.code, stageNameForIndex(found->second));
+        }
+        Mod::get()->setSavedValue<std::string>("perkey-map", text);
+        (void)Mod::get()->saveData();
+    }
+
+    std::string keyStageText(int stage) {
+        if (stage < 0) {
+            return "none";
+        }
+        if (stage < STAGE_TABLE_SIZE) {
+            if (!STAGE_TABLE[stage].isEnabled) {
+                return stageName(stage);
+            }
+            return fmt::format("{}  {}t", stageName(stage), STAGE_TABLE[stage].ticksAllModes);
+        }
+        if (auto* custom = customStageFor(stage)) {
+            return fmt::format("{}  {}t", stageNameForIndex(stage), custom->ticksAll);
+        }
+        return stageNameForIndex(stage);
+    }
+
     class AfterflowOverlay : public CCLayer {
     public:
         static AfterflowOverlay* create();
@@ -3567,7 +3702,10 @@ finally {
             StageAdd,
             CustomRemove,
             StageKey,
-            StageHold,
+            KeysKey,
+            KeysPrev,
+            KeysNext,
+            KeysToggle,
             TickAdjust,
             TickField,
             TickSlider,
@@ -3578,6 +3716,7 @@ finally {
 
         void buildDeck();
         void applyTab();
+        void refreshKeysTab();
         void applyChip();
         void applyTheme(int index);
         void buildCreditsLayer();
@@ -3668,7 +3807,6 @@ finally {
         CCLabelBMFont* m_toolsDescLabels[3] = {};
         CCLabelBMFont* m_stageTimingLabels[4] = {};
         CCLabelBMFont* m_stageKeyLabel = nullptr;
-        CCLabelBMFont* m_stageHoldLabel = nullptr;
         CCLabelBMFont* m_tickBtnLabels[8] = {};
         CCLabelBMFont* m_tickValueLabels[2] = {};
         CCNode* m_tutorialLayer = nullptr;
@@ -3767,6 +3905,15 @@ finally {
         bool m_launcherMoved = false;
         HitTarget m_pressedTarget = HitTarget::None;
         int m_pressedStageSlot = -1;
+        CCDrawNode* m_keysTrack = nullptr;
+        CCLabelBMFont* m_keysLabels[KEY_CAP_COUNT] = {};
+        CCLabelBMFont* m_keysTags[KEY_CAP_COUNT] = {};
+        CCLabelBMFont* m_keysSelLabel = nullptr;
+        CCLabelBMFont* m_keysPrevLabel = nullptr;
+        CCLabelBMFont* m_keysStageLabel = nullptr;
+        CCLabelBMFont* m_keysNextLabel = nullptr;
+        CCLabelBMFont* m_keysToggleLabel = nullptr;
+        int m_keysSelected = 0;
         CCNode* m_pressedNode = nullptr;
     };
 
@@ -3857,6 +4004,16 @@ finally {
 
         m_shell = nullptr;
         m_stageTrack = nullptr;
+        m_keysTrack = nullptr;
+        for (int keyIndex = 0; keyIndex < KEY_CAP_COUNT; ++keyIndex) {
+            m_keysLabels[keyIndex] = nullptr;
+            m_keysTags[keyIndex] = nullptr;
+        }
+        m_keysSelLabel = nullptr;
+        m_keysPrevLabel = nullptr;
+        m_keysStageLabel = nullptr;
+        m_keysNextLabel = nullptr;
+        m_keysToggleLabel = nullptr;
         m_logHighlight = nullptr;
         m_statusBeacon = nullptr;
         m_statusLabel = nullptr;
@@ -3869,7 +4026,6 @@ finally {
         m_activityCountLabel = nullptr;
         m_stageHintKeyLabel = nullptr;
         m_stageKeyLabel = nullptr;
-        m_stageHoldLabel = nullptr;
         m_stageHintLabel = nullptr;
         m_panelHintKeyLabel = nullptr;
         m_panelHintLabel = nullptr;
@@ -4118,13 +4274,53 @@ finally {
                 m_deck->addChild(keyLabel, 3);
                 m_stageKeyLabel = keyLabel;
             }
-            if (auto* holdLabel = makeLabel("hold  off", false, 0.58f, accentColor())) {
-                auto holdRect = stageHoldRect();
-                fitLabelToWidth(holdLabel, holdRect.size.width - 16.f);
-                holdLabel->setPosition(CCPoint(holdRect.getMidX(), holdRect.getMidY()));
-                m_deck->addChild(holdLabel, 3);
-                m_stageHoldLabel = holdLabel;
+        }
+
+        m_keysTrack = makeDrawNode();
+        m_deck->addChild(m_keysTrack, 1);
+        for (int index = 0; index < KEY_CAP_COUNT; ++index) {
+            auto capRect = keyCapRect(index);
+            if (auto* capLabel = makeLabel(KEY_CAPS[index].label, false, 0.62f, softTextColor())) {
+                fitLabelToWidth(capLabel, capRect.size.width - 8.f);
+                capLabel->setPosition(CCPoint(capRect.getMidX(), capRect.getMidY()));
+                m_deck->addChild(capLabel, 3);
+                m_keysLabels[index] = capLabel;
             }
+            if (auto* capTag = makeLabel("", false, 0.38f, accentColor())) {
+                capTag->setPosition(CCPoint(capRect.getMidX(), capRect.getMidY() - 9.f));
+                m_deck->addChild(capTag, 3);
+                m_keysTags[index] = capTag;
+            }
+        }
+        if (auto* selLabel = makeLabel("key", false, 0.66f, logTextColor())) {
+            selLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
+            selLabel->setPosition(CCPoint(LOG_X + 22.f, KEYS_CONTROL_Y + 15.f));
+            m_deck->addChild(selLabel, 3);
+            m_keysSelLabel = selLabel;
+        }
+        if (auto* prevLabel = makeLabel("-", false, 0.7f, accentColor())) {
+            auto prevRect = keysPrevRect();
+            prevLabel->setPosition(CCPoint(prevRect.getMidX(), prevRect.getMidY()));
+            m_deck->addChild(prevLabel, 3);
+            m_keysPrevLabel = prevLabel;
+        }
+        if (auto* stageLabel = makeLabel("none", false, 0.62f, logTextColor())) {
+            auto stageRect = keysStageRect();
+            stageLabel->setPosition(CCPoint(stageRect.getMidX(), stageRect.getMidY()));
+            m_deck->addChild(stageLabel, 3);
+            m_keysStageLabel = stageLabel;
+        }
+        if (auto* nextLabel = makeLabel("+", false, 0.7f, accentColor())) {
+            auto nextRect = keysNextRect();
+            nextLabel->setPosition(CCPoint(nextRect.getMidX(), nextRect.getMidY()));
+            m_deck->addChild(nextLabel, 3);
+            m_keysNextLabel = nextLabel;
+        }
+        if (auto* toggleLabel = makeLabel("per-key  off", false, 0.58f, accentColor())) {
+            auto toggleRect = keysToggleRect();
+            toggleLabel->setPosition(CCPoint(toggleRect.getMidX(), toggleRect.getMidY()));
+            m_deck->addChild(toggleLabel, 3);
+            m_keysToggleLabel = toggleLabel;
         }
 
         for (int row = 0; row < 2; ++row) {
@@ -4864,6 +5060,86 @@ finally {
         }
 
         if (m_terminalButton) { m_terminalButton->setVisible(false); }
+        refreshKeysTab();
+    }
+
+    void AfterflowOverlay::refreshKeysTab() {
+        bool const show = m_activeTab == 4;
+        if (m_keysTrack) { m_keysTrack->setVisible(show); }
+        for (int index = 0; index < KEY_CAP_COUNT; ++index) {
+            if (m_keysLabels[index]) { m_keysLabels[index]->setVisible(show); }
+            if (m_keysTags[index]) { m_keysTags[index]->setVisible(show); }
+        }
+        if (m_keysSelLabel) { m_keysSelLabel->setVisible(show); }
+        if (m_keysPrevLabel) { m_keysPrevLabel->setVisible(show); }
+        if (m_keysStageLabel) { m_keysStageLabel->setVisible(show); }
+        if (m_keysNextLabel) { m_keysNextLabel->setVisible(show); }
+        if (m_keysToggleLabel) { m_keysToggleLabel->setVisible(show); }
+        if (!show || !m_keysTrack) {
+            return;
+        }
+
+        if (m_keysSelected < 0 || m_keysSelected >= KEY_CAP_COUNT) {
+            m_keysSelected = 0;
+        }
+        bool const on = perKeyEnabled();
+        m_keysTrack->clear();
+        for (int index = 0; index < KEY_CAP_COUNT; ++index) {
+            auto capRect = keyCapRect(index);
+            int const stage = keyStageFor(KEY_CAPS[index].code);
+            bool const assigned = stage >= 0;
+            bool const selected = index == m_keysSelected;
+            ccColor4F fill = assigned ? color4(accentColor(), on ? 70 : 34) : panelTint(7);
+            ccColor4F border = selected
+                ? color4(accentColor(), 255)
+                : (assigned ? color4(accentColor(), on ? 190 : 100) : panelTint(18));
+            drawCurvedRect(m_keysTrack, capRect, 6.f, fill, border, selected ? 2.f : 1.f);
+            if (m_keysLabels[index]) {
+                m_keysLabels[index]->setColor(assigned ? onSurfaceStrong() : softTextColor());
+                m_keysLabels[index]->setPosition(CCPoint(capRect.getMidX(), capRect.getMidY() + (assigned ? 5.f : 0.f)));
+            }
+            if (m_keysTags[index]) {
+                m_keysTags[index]->setVisible(assigned);
+                if (assigned) {
+                    m_keysTags[index]->setScale(0.38f * getUIFontScale());
+                    m_keysTags[index]->setString(stageNameForIndex(stage).c_str());
+                    fitLabelToWidth(m_keysTags[index], capRect.size.width - 6.f);
+                    m_keysTags[index]->setPosition(CCPoint(capRect.getMidX(), capRect.getMidY() - 9.f));
+                }
+            }
+        }
+
+        drawCurvedRect(m_keysTrack, keysPrevRect(), 6.f, color4(accentColor(), 16), color4(accentColor(), 90), 1.f);
+        drawCurvedRect(m_keysTrack, keysStageRect(), 6.f, panelTint(7), color4(accentColor(), 120), 1.f);
+        drawCurvedRect(m_keysTrack, keysNextRect(), 6.f, color4(accentColor(), 16), color4(accentColor(), 90), 1.f);
+        drawCurvedRect(
+            m_keysTrack,
+            keysToggleRect(),
+            6.f,
+            color4(accentColor(), on ? 52 : 16),
+            color4(accentColor(), on ? 190 : 90),
+            1.f
+        );
+
+        auto const& selectedCap = KEY_CAPS[m_keysSelected];
+        int const selectedStage = keyStageFor(selectedCap.code);
+        if (m_keysSelLabel) {
+            m_keysSelLabel->setScale(0.66f * getUIFontScale());
+            m_keysSelLabel->setString(fmt::format("key  {}", selectedCap.label).c_str());
+            fitLabelToWidth(m_keysSelLabel, keysPrevRect().getMinX() - (LOG_X + 22.f) - 10.f);
+        }
+        if (m_keysStageLabel) {
+            m_keysStageLabel->setScale(0.62f * getUIFontScale());
+            m_keysStageLabel->setString(keyStageText(selectedStage).c_str());
+            m_keysStageLabel->setColor(selectedStage >= 0 ? accentColor() : faintTextColor());
+            fitLabelToWidth(m_keysStageLabel, keysStageRect().size.width - 16.f);
+        }
+        if (m_keysToggleLabel) {
+            m_keysToggleLabel->setScale(0.58f * getUIFontScale());
+            m_keysToggleLabel->setString(on ? "per-key  on" : "per-key  off");
+            m_keysToggleLabel->setColor(on ? accentColor() : faintTextColor());
+            fitLabelToWidth(m_keysToggleLabel, keysToggleRect().size.width - 16.f);
+        }
     }
 
     void AfterflowOverlay::refresh() {
@@ -4872,6 +5148,7 @@ finally {
         }
 
         ccColor3B live = state.isEnabled ? accentColor() : warningColor();
+        refreshKeysTab();
 
         if (m_stageIndexLabel) {
             m_stageIndexLabel->setString(fmt::format("{:02}/{:02}", state.stageIndex + 1, stageTotalCount()).c_str());
@@ -5127,25 +5404,6 @@ finally {
                     1.f
                 );
             }
-            if (showStageTab && !isMobileHost()) {
-                bool const holdOn = perKeyEnabled();
-                drawCurvedRect(
-                    m_stageTrack,
-                    stageHoldRect(),
-                    6.f,
-                    color4(accentColor(), holdOn ? 52 : 16),
-                    color4(accentColor(), holdOn ? 190 : 90),
-                    1.f
-                );
-            }
-            if (m_stageHoldLabel) {
-                bool const holdOn = perKeyEnabled();
-                m_stageHoldLabel->setVisible(showStageTab && !isMobileHost());
-                m_stageHoldLabel->setScale(0.58f * getUIFontScale());
-                m_stageHoldLabel->setString(holdOn ? "hold  on" : "hold  off");
-                m_stageHoldLabel->setColor(holdOn ? accentColor() : faintTextColor());
-                fitLabelToWidth(m_stageHoldLabel, stageHoldRect().size.width - 16.f);
-            }
             if (m_stageKeyLabel) {
                 m_stageKeyLabel->setVisible(showStageTab && !isMobileHost());
                 m_stageKeyLabel->setScale(0.58f * getUIFontScale());
@@ -5177,7 +5435,7 @@ finally {
                     m_stageTimingLabels[2]->setString("custom stage limit reached");
                 }
                 m_stageTimingLabels[2]->setScale(0.60f * getUIFontScale());
-                float const hintRight = isMobileHost() ? CONTENT_RIGHT - 22.f : stageHoldRect().getMinX() - 12.f;
+                float const hintRight = isMobileHost() ? CONTENT_RIGHT - 22.f : stageKeyRect().getMinX() - 12.f;
                 fitLabelToWidth(m_stageTimingLabels[2], hintRight - (LOG_X + 22.f));
             }
         }
@@ -5804,7 +6062,7 @@ finally {
             CCPoint deckPoint = m_deck->convertToNodeSpace(touch->getLocation());
             int stageSlot = -1;
             HitTarget released = hitTest(deckPoint, &stageSlot);
-            bool isSameTarget = released == target && (target != HitTarget::StageSlot || stageSlot == m_pressedStageSlot);
+            bool isSameTarget = released == target && (!(target == HitTarget::StageSlot || target == HitTarget::KeysKey) || stageSlot == m_pressedStageSlot);
             restorePressed();
             if (isSameTarget) {
                 performTarget(target);
@@ -6429,6 +6687,23 @@ finally {
                 return HitTarget::ReplayTutorial;
             }
         }
+        if (m_activeTab == 4) {
+            for (int index = 0; index < KEY_CAP_COUNT; ++index) {
+                if (keyCapRect(index).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = index; }
+                    return HitTarget::KeysKey;
+                }
+            }
+            if (keysPrevRect().containsPoint(point)) {
+                return HitTarget::KeysPrev;
+            }
+            if (keysNextRect().containsPoint(point)) {
+                return HitTarget::KeysNext;
+            }
+            if (keysToggleRect().containsPoint(point)) {
+                return HitTarget::KeysToggle;
+            }
+        }
         if (CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT).containsPoint(point)) {
             return HitTarget::Dismiss;
         }
@@ -6455,9 +6730,6 @@ finally {
             return HitTarget::Credits;
         }
         if (m_activeTab == 1) {
-            if (!isMobileHost() && stageHoldRect().containsPoint(point)) {
-                return HitTarget::StageHold;
-            }
             if (!isMobileHost() && stageKeyRect().containsPoint(point)) {
                 return HitTarget::StageKey;
             }
@@ -6623,6 +6895,34 @@ finally {
             return;
         }
 
+        if (target == HitTarget::KeysKey) {
+            if (m_pressedStageSlot >= 0 && m_pressedStageSlot < KEY_CAP_COUNT) {
+                m_keysSelected = m_pressedStageSlot;
+                refresh();
+            }
+            return;
+        }
+        if (target == HitTarget::KeysPrev || target == HitTarget::KeysNext) {
+            if (m_keysSelected >= 0 && m_keysSelected < KEY_CAP_COUNT) {
+                int const total = stageTotalCount();
+                int value = keyStageFor(KEY_CAPS[m_keysSelected].code);
+                value += (target == HitTarget::KeysNext) ? 1 : -1;
+                if (value < -1) { value = total - 1; }
+                if (value >= total) { value = -1; }
+                setKeyStage(KEY_CAPS[m_keysSelected].code, value);
+                refresh();
+            }
+            return;
+        }
+        if (target == HitTarget::KeysToggle) {
+            bool const next = !perKeyEnabled();
+            Mod::get()->setSettingValue<bool>("perkey-enabled", next);
+            clearPerKeyStage();
+            say(next ? "stage per key on" : "stage per key off");
+            refresh();
+            return;
+        }
+
         switch (target) {
             case HitTarget::StageAdd: {
                 loadCustomStages();
@@ -6651,19 +6951,6 @@ finally {
             case HitTarget::StageKey:
                 beginStageKeyCapture();
                 break;
-            case HitTarget::StageHold: {
-                bool const holdNext = !perKeyEnabled();
-                Mod::get()->setSettingValue<bool>("perkey-enabled", holdNext);
-                clearPerKeyStage();
-                if (holdNext) {
-                    say("hold mode on: a stage key only uses its stage while you hold it");
-                }
-                else {
-                    say("hold mode off: a stage key jumps to its stage");
-                }
-                refresh();
-                break;
-            }
             case HitTarget::Logo:
                 startTutorial();
                 break;
@@ -8538,19 +8825,16 @@ finally {
         say("{} -> {}", stageKeyText(stageIndex), stageBanner());
     }
 
-    // ---- per-key stages (hold mode) ---------------------------------------
-    // with "hold" turned on in the stage tab of the panel, every key that is
-    // bound to a stage only uses that stage while it is held. the global stage
-    // (f6 / panel) is untouched and comes back as soon as the key is let go.
+    // ---- stage per key (what happens when you press the key) -----------------
+    // while a key that has a stage assigned in the keys tab is held, the mod uses
+    // that stage instead of the global one. the global stage (f6 / panel) is
+    // untouched and comes back as soon as the key is let go.
     constexpr int PER_KEY_FRESH_MS = 250;
     int g_perKeyPendingStage = -1;
     std::chrono::steady_clock::time_point g_perKeyPendingTime{};
+    int g_perKeyHeldCode = -1;
     int g_perKeyHeldStage = -1;
     int g_perKeyActiveStage = -1;
-
-    bool perKeyEnabled() {
-        return Mod::get()->getSettingValue<bool>("perkey-enabled");
-    }
 
     // same as applyStage() but for any stage index and without touching state.stageIndex
     void applyStageValues(int stageIndex) {
@@ -8573,35 +8857,28 @@ finally {
         }
         static auto perKeyInputListener = KeyboardInputEvent().listen([](KeyboardInputData& data) {
             if (g_stageKeyCapture || !perKeyEnabled()) {
+                g_perKeyHeldCode = -1;
                 g_perKeyHeldStage = -1;
                 return false;
             }
-            Keybind keyEvent(data.key, data.modifiers);
+            int const code = static_cast<int>(data.key);
             if (data.action == KeyboardInputData::Action::Release) {
-                if (g_perKeyHeldStage >= 0) {
-                    auto heldSetting = stageKeySetting(g_perKeyHeldStage);
-                    if (!heldSetting.empty() && keybindOnSetting(heldSetting, keyEvent)) {
-                        g_perKeyHeldStage = -1;
-                    }
+                if (g_perKeyHeldCode == code) {
+                    g_perKeyHeldCode = -1;
+                    g_perKeyHeldStage = -1;
                 }
                 return false;
             }
             if (data.action != KeyboardInputData::Action::Press) {
                 return false;
             }
-            for (int stageIndex = 0; stageIndex < STAGE_TABLE_SIZE + CUSTOM_STAGE_LIMIT; ++stageIndex) {
-                auto settingName = stageKeySetting(stageIndex);
-                if (settingName.empty() || !keybindOnSetting(settingName, keyEvent)) {
-                    continue;
-                }
-                if (stageIndex >= stageTotalCount()) {
-                    break;
-                }
+            int const stageIndex = keyStageFor(code);
+            if (stageIndex >= 0 && stageIndex < stageTotalCount()) {
                 g_perKeyPendingStage = stageIndex;
                 g_perKeyPendingTime = std::chrono::steady_clock::now();
+                g_perKeyHeldCode = code;
                 g_perKeyHeldStage = stageIndex;
-                say("hold key: {} pressed -> stage {}", lowercaseText(keybindList(settingName)), stageTitleAt(stageIndex));
-                break;
+                say("key {} pressed -> stage {}", lowercaseText(Keybind(data.key, data.modifiers).toString()), stageTitleAt(stageIndex));
             }
             return false; // never consume the key, the game still has to see it
         });
@@ -8628,7 +8905,7 @@ finally {
         }
         g_perKeyActiveStage = chosen;
         applyStageValues(chosen);
-        say("hold key applied to this click -> stage {}", stageTitleAt(chosen));
+        say("key stage applied to this click -> {}", stageTitleAt(chosen));
     }
 
     void endPerKeyStage(bool isDown) {
@@ -8641,6 +8918,7 @@ finally {
 
     void clearPerKeyStage() {
         g_perKeyPendingStage = -1;
+        g_perKeyHeldCode = -1;
         g_perKeyHeldStage = -1;
         if (g_perKeyActiveStage >= 0) {
             g_perKeyActiveStage = -1;
@@ -8656,7 +8934,7 @@ finally {
             if (data.action != KeyboardInputData::Action::Press) {
                 return false;
             }
-            if (g_stageKeyCapture || perKeyEnabled()) {
+            if (g_stageKeyCapture) {
                 return false;
             }
             Keybind pressed(data.key, data.modifiers);
