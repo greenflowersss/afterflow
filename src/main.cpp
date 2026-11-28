@@ -1803,7 +1803,7 @@ finally {
         say("downloading update from {} (target v{})", assetUrl, latestVersion);
 
         auto request = web::WebRequest();
-        request.timeout(asp::Duration::fromSecs(120));
+        request.timeout(std::chrono::seconds(120));
         request.onProgress([](web::WebProgress const& progress) {
             size_t downloaded = progress.downloaded();
             size_t total = progress.downloadTotal();
@@ -3530,7 +3530,7 @@ finally {
         void ccTouchEnded(CCTouch* touch, CCEvent* event) override;
         void ccTouchCancelled(CCTouch* touch, CCEvent* event) override;
         void registerWithTouchDispatcher() override;
-        bool scrollWheel(float y, float x) override;
+        void scrollWheel(float y, float x) override;
 
     private:
         enum class HitTarget {
@@ -5493,13 +5493,13 @@ finally {
         CCDirector::get()->getTouchDispatcher()->addTargetedDelegate(this, -1000, true);
     }
 
-    bool AfterflowOverlay::scrollWheel(float y, float) {
+    void AfterflowOverlay::scrollWheel(float y, float) {
         if (!m_isOpen || !m_deck || m_tutorialStep >= 0 || m_creditsLayer) {
-            return false;
+            return;
         }
         float const steps = std::clamp(y, -3.f, 3.f);
         if (steps == 0.f) {
-            return false;
+            return;
         }
         CCPoint const mouse = geode::cocos::getMousePos();
         CCPoint const deckPoint = m_deck->convertToNodeSpace(mouse);
@@ -5508,16 +5508,16 @@ finally {
             if (!overDeck || logViewListRect().containsPoint(deckPoint)) {
                 m_logViewScroll += steps;
                 refresh();
-                return true;
+                return;
             }
-            return false;
+            return;
         }
         if (overDeck && m_activeTab != 0) {
-            return false;
+            return;
         }
         m_logScroll += steps;
         refresh();
-        return true;
+        return;
     }
 
     bool AfterflowOverlay::ccTouchBegan(CCTouch* touch, CCEvent*) {
@@ -6274,7 +6274,7 @@ finally {
 
     void AfterflowOverlay::endTickEdit() {
         if (m_editingRow >= 0 && m_editingRow < 2 && m_tickInputs[m_editingRow]) {
-            m_tickInputs[m_editingRow]->unfocus();
+            m_tickInputs[m_editingRow]->defocus();
         }
         m_editingRow = -1;
     }
@@ -8782,8 +8782,8 @@ class $modify(BufPlayLayer, PlayLayer) {
         forgetPress();
     }
 
-    bool init(GJGameLevel* gameLevel, bool dontCreateObjects) {
-        if (!PlayLayer::init(gameLevel, dontCreateObjects)) {
+    bool init(GJGameLevel* gameLevel, bool useReplay, bool dontCreateObjects) {
+        if (!PlayLayer::init(gameLevel, useReplay, dontCreateObjects)) {
             return false;
         }
         g_inEditor = false;
