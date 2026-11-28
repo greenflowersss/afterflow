@@ -6918,7 +6918,7 @@ finally {
             bool const next = !perKeyEnabled();
             Mod::get()->setSettingValue<bool>("perkey-enabled", next);
             clearPerKeyStage();
-            say(next ? "stage per key on" : "stage per key off");
+            if (next) { say("stage per key on"); } else { say("stage per key off"); }
             refresh();
             return;
         }
