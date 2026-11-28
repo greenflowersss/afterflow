@@ -8487,6 +8487,113 @@ finally {
         say("{} -> {}", stageKeyText(stageIndex), stageBanner());
     }
 
+    // ---- per-key stages -------------------------------------------------
+    // a key can be given its own stage. while that key is the one driving the
+    // click, the mod uses that stage instead of the global one. the global
+    // stage (f6 / panel) is untouched and comes back as soon as the key is let go.
+    constexpr int PER_KEY_SLOTS = 4;
+    constexpr int PER_KEY_FRESH_MS = 150;
+    int g_perKeyPendingStage = -1;
+    std::chrono::steady_clock::time_point g_perKeyPendingTime{};
+    int g_perKeyActiveStage = -1;
+
+    bool perKeyEnabled() {
+        return Mod::get()->getSettingValue<bool>("perkey-enabled");
+    }
+
+    int stageIndexFromName(std::string const& name) {
+        for (int index = 0; index < STAGE_TABLE_SIZE; ++index) {
+            if (name == stageName(index)) {
+                return index;
+            }
+        }
+        if (name.size() == 2 && name[0] == 'c' && name[1] >= '1' && name[1] <= '0' + CUSTOM_STAGE_LIMIT) {
+            int index = STAGE_TABLE_SIZE + (name[1] - '1');
+            if (index < stageTotalCount()) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    // same as applyStage() but for any stage index and without touching state.stageIndex
+    void applyStageValues(int stageIndex) {
+        if (stageIndex >= 0 && stageIndex < STAGE_TABLE_SIZE) {
+            auto const& stageDefinition = STAGE_TABLE[stageIndex];
+            state.isEnabled = stageDefinition.isEnabled;
+            state.ticksAllModes = stageDefinition.ticksAllModes;
+            state.ticksWaveMode = stageDefinition.ticksWaveMode;
+        }
+        else if (auto* custom = customStageFor(stageIndex)) {
+            state.isEnabled = true;
+            state.ticksAllModes = custom->ticksAll;
+            state.ticksWaveMode = custom->ticksWave;
+        }
+    }
+
+    void setupPerKeyListener() {
+        if (isMobileHost()) {
+            return;
+        }
+        static auto perKeyInputListener = KeyboardInputEvent().listen([](KeyboardInputData& data) {
+            if (data.action != KeyboardInputData::Action::Press) {
+                return false;
+            }
+            g_perKeyPendingStage = -1;
+            if (g_stageKeyCapture || !perKeyEnabled()) {
+                return false;
+            }
+            Keybind pressed(data.key, data.modifiers);
+            for (int slot = 1; slot <= PER_KEY_SLOTS; ++slot) {
+                if (!keybindOnSetting(fmt::format("perkey-{}-key", slot), pressed)) {
+                    continue;
+                }
+                int stageIndex = stageIndexFromName(Mod::get()->getSettingValue<std::string>(fmt::format("perkey-{}-stage", slot)));
+                if (stageIndex >= 0) {
+                    g_perKeyPendingStage = stageIndex;
+                    g_perKeyPendingTime = std::chrono::steady_clock::now();
+                }
+                break;
+            }
+            return false; // never consume the key, the game still has to see it
+        });
+        (void)perKeyInputListener;
+    }
+
+    void beginPerKeyStage(bool isDown) {
+        if (!isDown || inEditor() || !perKeyEnabled()) {
+            return;
+        }
+        int pending = g_perKeyPendingStage;
+        g_perKeyPendingStage = -1;
+        if (pending < 0) {
+            return;
+        }
+        auto ageMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - g_perKeyPendingTime).count();
+        if (ageMs > PER_KEY_FRESH_MS) {
+            return;
+        }
+        g_perKeyActiveStage = pending;
+        applyStageValues(pending);
+        say("key rule -> stage {}", stageTitleAt(pending));
+    }
+
+    void endPerKeyStage(bool isDown) {
+        if (isDown || g_perKeyActiveStage < 0) {
+            return;
+        }
+        g_perKeyActiveStage = -1;
+        applyStage();
+    }
+
+    void clearPerKeyStage() {
+        g_perKeyPendingStage = -1;
+        if (g_perKeyActiveStage >= 0) {
+            g_perKeyActiveStage = -1;
+            applyStage();
+        }
+    }
+
     void setupStageKeybinds() {
         if (isMobileHost()) {
             return;
@@ -8601,6 +8708,7 @@ $on_mod(Loaded) {
     }
     setupKeybinds();
     setupStageKeybinds();
+    setupPerKeyListener();
     static auto sceneListener = SceneEvent().listen([](CCScene* scene) {
         attachAfterflowOverlay(scene);
     });
@@ -8695,6 +8803,7 @@ class $modify(BufPlayLayer, PlayLayer) {
             say("buffer ready | {} | {} cycles", stageText(), stageKey());
         }
         checkForUpdates(false);
+        clearPerKeyStage();
         state.hasRealInput = false;
         state.hasAppliedInput = false;
         state.isFirstPlayer = true;
@@ -9440,9 +9549,11 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
     void handleButton(bool isDown, int buttonId, bool isFirstPlayer) {
         if (!state.isSimulating && buttonId == 1 && !state.isInjecting) {
             auto* player1 = this->m_player1;
+            beginPerKeyStage(isDown);
             recordRealInput(isDown, player1);
             bool isHeld = intercept(this, isDown, isFirstPlayer);
             sweepGhostLayer();
+            endPerKeyStage(isDown);
             if (isHeld) {
                 return;
             }
