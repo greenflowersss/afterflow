@@ -18,3 +18,15 @@ jobs:
         with:
           sdk: v5.11.2
           cli: latest
+
+      - name: List the .geode files that were built
+        shell: pwsh
+        run: Get-ChildItem -Recurse -Filter *.geode | ForEach-Object { $_.FullName }
+
+      - name: Upload the .geode
+        uses: actions/upload-artifact@v4
+        with:
+          name: Afterflow-old-geode
+          path: |
+            build/*.geode
+          if-no-files-found: error
