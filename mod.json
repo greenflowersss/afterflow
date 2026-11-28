@@ -222,6 +222,165 @@
         "mac"
       ]
     },
+    "perkey-title": {
+      "type": "title",
+      "name": "stage per key",
+      "description": "give a key its own stage. while you hold that key, afterflow uses its stage instead of the global one. the key must also be a jump key in geometry dash (w and up arrow already are)",
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "perkey-enabled": {
+      "type": "bool",
+      "name": "enable stage per key",
+      "description": "use the keys below. clicks from any other key or the mouse use the normal stage",
+      "default": false,
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "perkey-1-key": {
+      "type": "keybind",
+      "name": "key 1",
+      "description": "key that gets its own stage. empty means unused",
+      "category": "gameplay",
+      "default": [],
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "perkey-1-stage": {
+      "type": "string",
+      "name": "key 1 stage",
+      "description": "stage used while key 1 is held (c1 to c4 are your custom stages)",
+      "default": "flow",
+      "one-of": [
+        "tight",
+        "quick",
+        "steady",
+        "flow",
+        "deep",
+        "wide",
+        "max",
+        "raw",
+        "c1",
+        "c2",
+        "c3",
+        "c4"
+      ],
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "perkey-2-key": {
+      "type": "keybind",
+      "name": "key 2",
+      "description": "key that gets its own stage. empty means unused",
+      "category": "gameplay",
+      "default": [],
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "perkey-2-stage": {
+      "type": "string",
+      "name": "key 2 stage",
+      "description": "stage used while key 2 is held (c1 to c4 are your custom stages)",
+      "default": "raw",
+      "one-of": [
+        "tight",
+        "quick",
+        "steady",
+        "flow",
+        "deep",
+        "wide",
+        "max",
+        "raw",
+        "c1",
+        "c2",
+        "c3",
+        "c4"
+      ],
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "perkey-3-key": {
+      "type": "keybind",
+      "name": "key 3",
+      "description": "key that gets its own stage. empty means unused",
+      "category": "gameplay",
+      "default": [],
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "perkey-3-stage": {
+      "type": "string",
+      "name": "key 3 stage",
+      "description": "stage used while key 3 is held (c1 to c4 are your custom stages)",
+      "default": "flow",
+      "one-of": [
+        "tight",
+        "quick",
+        "steady",
+        "flow",
+        "deep",
+        "wide",
+        "max",
+        "raw",
+        "c1",
+        "c2",
+        "c3",
+        "c4"
+      ],
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "perkey-4-key": {
+      "type": "keybind",
+      "name": "key 4",
+      "description": "key that gets its own stage. empty means unused",
+      "category": "gameplay",
+      "default": [],
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "perkey-4-stage": {
+      "type": "string",
+      "name": "key 4 stage",
+      "description": "stage used while key 4 is held (c1 to c4 are your custom stages)",
+      "default": "flow",
+      "one-of": [
+        "tight",
+        "quick",
+        "steady",
+        "flow",
+        "deep",
+        "wide",
+        "max",
+        "raw",
+        "c1",
+        "c2",
+        "c3",
+        "c4"
+      ],
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
     "orb-buffer-enabled": {
       "type": "bool",
       "name": "orb buffering",
